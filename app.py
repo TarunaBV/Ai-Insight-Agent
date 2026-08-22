@@ -1,4 +1,10 @@
-from agent.data_loader import DataLoader
+from dotenv import load_dotenv
+
+from utils.data_loader import load_dataset
+from agent.insight_agent import InsightAgent
+
+
+load_dotenv()
 
 
 DATASET_PATH = "data/dataset.csv"
@@ -13,23 +19,35 @@ def main():
 
     print("\nLoading dataset...")
 
-    loader = DataLoader(DATASET_PATH)
+    df = load_dataset(DATASET_PATH)
 
-    df = loader.load_data()
+    print(f"Dataset loaded successfully! Rows: {len(df)}")
+    print(f"Columns: {df.columns.tolist()}")
 
-    if df is None:
-        return
+    agent = InsightAgent(df)
 
-    info = loader.get_dataset_info()
+    print("\n" + "-" * 65)
+    print("Ask a question (type 'exit' to quit):")
 
-    print("\nDataset loaded successfully!")
+    while True:
 
-    print(f"\nTotal Rows: {info['rows']}")
-    print(f"Columns: {info['columns']}")
+        question = input("\n> ")
 
-    print("\nData Types:")
-    for column, dtype in info["data_types"].items():
-        print(f"{column}: {dtype}")
+        if question.lower() in ["exit", "quit"]:
+            print("\nExiting InsightAgent. Goodbye!")
+            break
+
+        try:
+
+            answer, plan, evidence = agent.ask(question)
+
+            print("\n" + "-" * 65)
+            print("ANSWER:")
+            print(answer)
+            print("-" * 65)
+
+        except Exception as e:
+            print(f"\nError: {e}")
 
 
 if __name__ == "__main__":
