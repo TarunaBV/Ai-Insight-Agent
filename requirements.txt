@@ -1,4 +1,3 @@
 pandas
-numpy
-openai
+google-genai
 python-dotenv
