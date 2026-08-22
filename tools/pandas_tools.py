@@ -17,9 +17,6 @@ class PandasTools:
         }
 
     def execute_analysis(self, plan):
-        """
-        Executes an analysis plan generated from the user's question.
-        """
 
         df = self.df.copy()
 
@@ -38,7 +35,10 @@ class PandasTools:
                 continue
 
             if operator == "equals":
-                df = df[df[column].astype(str).str.lower() == str(value).lower()]
+                df = df[
+                    df[column].astype(str).str.lower()
+                    == str(value).lower()
+                ]
 
             elif operator == "contains":
                 df = df[
@@ -47,75 +47,99 @@ class PandasTools:
                     .str.contains(str(value), case=False, na=False)
                 ]
 
+            elif operator == "greater_than":
+                df = df[df[column] > value]
+
+            elif operator == "less_than":
+                df = df[df[column] < value]
+
         # -------------------------
         # MONTH FILTER
         # -------------------------
         month = plan.get("month")
 
         if month:
-            for column in df.columns:
-                if pd.api.types.is_datetime64_any_dtype(df[column]):
-                    month_number = pd.to_datetime(
-                        f"1 {month} 2024"
-                    ).month
+            try:
+                month_number = pd.to_datetime(
+                    f"1 {month} 2024"
+                ).month
 
-                    df = df[df[column].dt.month == month_number]
-                    break
+                for column in df.columns:
+                    if pd.api.types.is_datetime64_any_dtype(df[column]):
+                        df = df[
+                            df[column].dt.month == month_number
+                        ]
+                        break
+
+            except Exception:
+                pass
 
         # -------------------------
-        # GROUPING + AGGREGATION
+        # ANALYSIS SETTINGS
         # -------------------------
         group_by = plan.get("group_by")
         metric = plan.get("metric")
         aggregation = plan.get("aggregation", "sum")
 
+        result = df
+
+        # -------------------------
+        # GROUPED ANALYSIS
+        # Example:
+        # Revenue by region
+        # -------------------------
         if group_by and metric:
 
             if group_by in df.columns and metric in df.columns:
 
+                grouped = df.groupby(group_by)[metric]
+
                 if aggregation == "sum":
-                    result = (
-                        df.groupby(group_by)[metric]
-                        .sum()
-                        .reset_index()
-                    )
+                    result = grouped.sum().reset_index()
 
                 elif aggregation == "mean":
-                    result = (
-                        df.groupby(group_by)[metric]
-                        .mean()
-                        .reset_index()
-                    )
+                    result = grouped.mean().reset_index()
 
                 elif aggregation == "count":
-                    result = (
-                        df.groupby(group_by)[metric]
-                        .count()
-                        .reset_index()
-                    )
+                    result = grouped.count().reset_index()
 
                 elif aggregation == "max":
-                    result = (
-                        df.groupby(group_by)[metric]
-                        .max()
-                        .reset_index()
-                    )
+                    result = grouped.max().reset_index()
 
                 elif aggregation == "min":
-                    result = (
-                        df.groupby(group_by)[metric]
-                        .min()
-                        .reset_index()
-                    )
+                    result = grouped.min().reset_index()
 
-                else:
-                    result = df
+        # -------------------------
+        # NON-GROUPED ANALYSIS
+        # Example:
+        # Total revenue
+        # Average units sold
+        # Maximum revenue
+        # -------------------------
+        elif metric and metric in df.columns:
+
+            if aggregation == "sum":
+                value = df[metric].sum()
+
+            elif aggregation == "mean":
+                value = df[metric].mean()
+
+            elif aggregation == "count":
+                value = df[metric].count()
+
+            elif aggregation == "max":
+                value = df[metric].max()
+
+            elif aggregation == "min":
+                value = df[metric].min()
 
             else:
-                result = df
+                value = None
 
-        else:
-            result = df
+            if value is not None:
+                result = pd.DataFrame({
+                    metric: [value]
+                })
 
         # -------------------------
         # SORTING
@@ -123,7 +147,10 @@ class PandasTools:
         sort_by = plan.get("sort_by")
 
         if sort_by and sort_by in result.columns:
-            ascending = plan.get("order", "desc").lower() == "asc"
+
+            ascending = (
+                plan.get("order", "desc").lower() == "asc"
+            )
 
             result = result.sort_values(
                 by=sort_by,
