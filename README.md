@@ -2,37 +2,14 @@
 
 ## AI-Powered CSV Data Analysis Agent
 
-AI-Insight-Agent is an AI-powered data analysis application that allows
-users to ask questions about a CSV dataset using natural language.
+AI-Insight-Agent allows users to ask questions about a CSV dataset using
+natural language.
 
-The system combines:
+The system uses:
 
--   **Google Gemini Flash** for understanding user questions and
-    generating business-friendly answers.
--   **Pandas** for performing actual data analysis and calculations.
-
-> **Use Gemini to understand and explain the data, and use Pandas to
-> perform the actual calculations.**
-
-------------------------------------------------------------------------
-
-## Features
-
-The agent can:
-
--   Load a CSV dataset
--   Dynamically detect dataset columns and data types
--   Answer direct questions about the dataset
--   Compare values across groups
--   Find Top N and Bottom N results
--   Filter data
--   Group and aggregate data
--   Calculate sum, mean, count, maximum, and minimum
--   Analyze date and month-based data
--   Answer WHY questions using available data evidence
--   Generate comparison tables and key insights
--   Provide business-friendly answers without exposing internal
-    processing
+-   **Gemini Flash** to understand the user's question and explain the
+    results.
+-   **Pandas** to perform the actual data analysis and calculations.
 
 ------------------------------------------------------------------------
 
@@ -45,19 +22,19 @@ The agent can:
                     DataLoader
                          │
                          ▼
-               Dataset Profile Creation
-         Columns • Types • Numeric Columns
-             Date Columns • Sample Data
+                  Dataset Profile
+        Columns • Data Types • Numeric Columns
+                    • Date Columns
                          │
                          ▼
-                 User's Question
+                 User Question
                          │
                          ▼
                    Gemini Flash
               Understands Question
                          │
                          ▼
-                 Analysis Plan
+                  Analysis Plan
                          │
                          ▼
                      Pandas
@@ -74,260 +51,58 @@ The agent can:
               Business-Friendly Answer
 ```
 
-------------------------------------------------------------------------
-
-## How It Works
-
-### Step 1: Load the Dataset
-
-The application loads a CSV dataset using Pandas.
-
-It dynamically identifies:
-
--   Column names
--   Data types
--   Numeric columns
--   Date columns
--   Total number of rows
--   Sample records
-
-This allows the system to work with different CSV datasets without
-hardcoding specific column names.
-
-### Step 2: Create a Dataset Profile
-
-A compact profile of the dataset is created and provided to the AI
-model.
-
-For example:
-
-``` text
-Columns:
-- date
-- region
-- product
-- category
-- units_sold
-- revenue
-
-Numeric Columns:
-- units_sold
-- revenue
-
-Date Columns:
-- date
-```
-
-The entire dataset does not need to be sent to the LLM during question
-understanding.
-
-### Step 3: Understand the User's Question
-
-The user can ask a question such as:
-
-``` text
-Compare the revenue of each category.
-```
-
-Gemini Flash understands the question and creates an internal analysis
-plan.
-
-For example, the plan identifies:
-
-``` text
-Group By: category
-Metric: revenue
-Aggregation: sum
-```
-
-This plan is used internally and is not shown to the user.
-
-### Step 4: Analyze Data Using Pandas
-
-Pandas performs the actual calculations on the CSV dataset.
-
-Supported operations include:
-
-#### Filtering
-
--   Equals
--   Contains
--   Greater than
--   Less than
--   Greater than or equal to
--   Less than or equal to
-
-#### Aggregation
-
--   Sum
--   Mean
--   Count
--   Maximum
--   Minimum
-
-#### Other Operations
-
--   Grouping
--   Sorting
--   Top N
--   Bottom N
--   Date-based analysis
--   Month-based analysis
-
-The calculations are performed on the actual dataset instead of asking
-the LLM to calculate numerical results.
-
-### Step 5: Generate Calculated Evidence
-
-After the Pandas analysis is complete, the relevant calculated result is
-used as evidence.
-
-For example:
-
-``` text
-Category       Revenue
-Electronics    472600
-Accessories     68400
-```
-
-Only the relevant result is passed to Gemini for the final explanation.
-
-### Step 6: Generate the Final Answer
-
-Gemini converts the calculated evidence into a business-friendly answer.
-
-**Question:**
-
-> Compare the revenue of each category.
-
-**Output:**
-
-  Category        Revenue
-  ------------- ---------
-  Electronics     472,600
-  Accessories      68,400
-
-### Key Insight
-
-Electronics generated the highest revenue at 472,600, significantly
-outperforming Accessories.
-
-The user sees the answer and insights without seeing internal JSON,
-Pandas operations, or implementation details.
+> **Gemini understands the question, Pandas analyzes the data, and
+> Gemini explains the result.**
 
 ------------------------------------------------------------------------
 
-## Project Structure
+# Setup Instructions
 
-``` text
-Ai-Insight-Agent/
-│
-├── app.py
-├── requirements.txt
-├── .env
-├── README.md
-│
-├── data/
-│   └── dataset.csv
-│
-├── agent/
-│   ├── __init__.py
-│   └── insight_agent.py
-│
-├── tools/
-│   ├── __init__.py
-│   └── pandas_tools.py
-│
-└── utils/
-    ├── __init__.py
-    └── data_loader.py
-```
-
-------------------------------------------------------------------------
-
-## Technologies Used
-
--   Python
--   Pandas
--   Google Gemini Flash
--   Google GenAI SDK
--   python-dotenv
-
-------------------------------------------------------------------------
-
-## Why Gemini Flash?
-
-Gemini Flash is used for:
-
--   Understanding natural-language questions
--   Identifying the type of analysis required
--   Creating an analysis plan
--   Converting calculated results into business-friendly answers
-
-It was chosen because it provides a good balance between:
-
--   Speed
--   Cost
--   Natural-language understanding
--   Response quality
-
-Gemini is mainly responsible for **understanding and explanation**, not
-for performing the main numerical calculations.
-
-------------------------------------------------------------------------
-
-## Why Pandas?
-
-Pandas is responsible for performing the actual dataset operations.
-
-It is used for:
-
-``` text
-Filter → Group → Aggregate → Sort → Limit
-```
-
-Pandas was selected because it:
-
--   Works efficiently with CSV datasets
--   Performs deterministic calculations
--   Supports filtering and aggregation
--   Supports grouping and sorting
--   Reduces the risk of LLM-generated numerical errors
-
-The LLM interprets the question, while Pandas calculates the result from
-the actual data.
-
-------------------------------------------------------------------------
-
-## Installation
-
-### 1. Clone the Repository
+## 1. Clone the Repository
 
 ``` bash
 git clone <your-repository-url>
 cd Ai-Insight-Agent
 ```
 
-### 2. Create a Virtual Environment
+Or download the project and open the project folder.
 
-#### Windows
+------------------------------------------------------------------------
+
+## 2. Create a Virtual Environment
+
+### Windows
 
 ``` bash
 python -m venv venv
 venv\Scripts\activate
 ```
 
-### 3. Install Dependencies
+After activation, you should see:
+
+``` text
+(venv)
+```
+
+in your terminal.
+
+------------------------------------------------------------------------
+
+## 3. Install Dependencies
+
+Install the required packages:
+
+``` bash
+pip install pandas python-dotenv google-genai
+```
+
+Alternatively, if a `requirements.txt` file is available:
 
 ``` bash
 pip install -r requirements.txt
 ```
 
-------------------------------------------------------------------------
-
-## Requirements
-
-The `requirements.txt` file should contain:
+Example `requirements.txt`:
 
 ``` text
 pandas
@@ -337,17 +112,24 @@ google-genai
 
 ------------------------------------------------------------------------
 
-## Environment Setup
+## 4. Configure the Gemini API Key
 
-Create a `.env` file in the project root:
+Create a file named `.env` in the project root.
+
+Add your Gemini API key:
 
 ``` env
-GEMINI_API_KEY=your_gemini_api_key_here
+GEMINI_API_KEY=your_api_key_here
 ```
 
-Do not upload your actual API key to GitHub.
+Replace `your_api_key_here` with your actual API key.
 
-Add the following to `.gitignore`:
+### Important
+
+Do not hardcode your API key in Python files and do not upload the
+`.env` file to GitHub.
+
+Add this to `.gitignore`:
 
 ``` text
 .env
@@ -357,25 +139,31 @@ __pycache__/
 
 ------------------------------------------------------------------------
 
-## Dataset Setup
+## 5. Add the Dataset
 
-Place the CSV file inside:
+Place your CSV dataset inside the `data` folder.
+
+Example:
 
 ``` text
-data/dataset.csv
+Ai-Insight-Agent/
+│
+├── app.py
+├── .env
+├── requirements.txt
+│
+└── data/
+    └── dataset.csv
 ```
 
-To analyze another dataset, replace the existing `dataset.csv` file with
-a new CSV dataset.
-
-The system dynamically reads the dataset structure and creates a profile
-using the available columns and data types.
+The agent dynamically reads the dataset columns and data types, allowing
+it to work with different CSV datasets.
 
 ------------------------------------------------------------------------
 
-## Running the Application
+## 6. Run the Agent
 
-Run the application using:
+From the project root, run:
 
 ``` bash
 python app.py
@@ -397,7 +185,23 @@ Ask a question (type 'exit' to quit):
 >
 ```
 
-To exit the application:
+You can now ask questions about the dataset.
+
+Examples:
+
+``` text
+Which city generated the highest total order value?
+```
+
+``` text
+Compare the average actual delivery time across different traffic levels.
+```
+
+``` text
+Why do late deliveries have a higher actual delivery time compared to non-late deliveries?
+```
+
+To exit:
 
 ``` text
 exit
@@ -405,248 +209,28 @@ exit
 
 ------------------------------------------------------------------------
 
-## Example Questions
-
-### Direct Questions
+## End-to-End Workflow
 
 ``` text
-Which region generated the highest revenue?
+1. Start the application
+        ↓
+2. Load the CSV dataset
+        ↓
+3. Create a dataset profile
+        ↓
+4. User asks a question
+        ↓
+5. Gemini understands the required analysis
+        ↓
+6. Pandas performs the calculations
+        ↓
+7. Calculated evidence is generated
+        ↓
+8. Gemini explains the evidence
+        ↓
+9. Final business-friendly answer is displayed
 ```
 
-``` text
-What is the total revenue?
-```
-
-``` text
-What is the average number of customers?
-```
-
-### Top / Bottom Questions
-
-``` text
-Give me the top 3 revenue-generating dates in January.
-```
-
-``` text
-Show the top 5 products by revenue.
-```
-
-``` text
-Show the bottom 3 categories by revenue.
-```
-
-### Comparison Questions
-
-``` text
-Compare the revenue of all regions.
-```
-
-``` text
-Compare the revenue of each category.
-```
-
-``` text
-Compare the average actual delivery time across different traffic levels.
-```
-
-For comparison questions, the agent generates a table and a short key
-insight.
-
-### WHY Questions
-
-``` text
-Why did South generate the highest revenue?
-```
-
-``` text
-Why do late deliveries have a higher actual delivery time compared to non-late deliveries?
-```
-
-For WHY questions, the agent explains observed patterns using the
-available calculated data.
-
-The system is designed not to invent unsupported causes. For example, it
-does not claim that a region performed better because of marketing or
-customer preference unless the available dataset evidence supports that
-conclusion.
-
-### Trend Questions
-
-``` text
-What is the revenue trend over time?
-```
-
-``` text
-Is revenue increasing or decreasing?
-```
-
-``` text
-Show the monthly revenue trend.
-```
-
-When appropriate, available date columns can be used to analyze data
-chronologically.
-
-------------------------------------------------------------------------
-
-## Key Design Approach
-
-The project uses a two-stage approach.
-
-### Stage 1: Question Understanding
-
-``` text
-User Question
-      ↓
-Gemini Flash
-      ↓
-Analysis Plan
-```
-
-Gemini analyzes the user's question and determines the required dataset
-operations.
-
-### Stage 2: Data Analysis and Interpretation
-
-``` text
-Analysis Plan
-      ↓
-Pandas
-      ↓
-Calculated Evidence
-      ↓
-Gemini Flash
-      ↓
-Final Answer
-```
-
-Pandas performs the calculations, and Gemini explains the result.
-
-This separates:
-
-``` text
-Natural Language Understanding
-            +
-Business Explanation
-            FROM
-Actual Data Calculation
-```
-
-------------------------------------------------------------------------
-
-## Tradeoffs and Design Decisions
-
-### 1. Two API Calls vs One API Call
-
-The system uses two LLM interactions:
-
-1.  Understand the question and generate an analysis plan.
-2.  Interpret the calculated evidence and generate the final answer.
-
-**Advantages:**
-
--   Clear separation of responsibilities
--   More reliable numerical analysis
--   Easier to debug
--   Works with different datasets
--   Only relevant calculated evidence is sent for final interpretation
-
-**Disadvantages:**
-
--   Two API calls are required per question
--   Slightly higher latency
--   More API token usage than a single-call approach
-
-The two-stage approach was selected to improve reliability and maintain
-a clear separation between language understanding and numerical
-analysis.
-
-### 2. LLM vs Pandas for Calculations
-
-An LLM is good at understanding natural language, but the core numerical
-calculations should be performed directly on the dataset.
-
-Using Pandas provides:
-
--   Deterministic calculations
--   Actual filtering of dataset rows
--   Reliable aggregation
--   Better control over sorting and limits
-
-Therefore:
-
-``` text
-Gemini → Understand
-Pandas → Calculate
-Gemini → Explain
-```
-
-### 3. Full Dataset vs Relevant Evidence
-
-Sending the complete dataset to the LLM for every question can increase
-token usage, especially for large datasets.
-
-Instead, the project follows:
-
-``` text
-Full Dataset
-     ↓
-Pandas Analysis
-     ↓
-Relevant Calculated Evidence
-     ↓
-Gemini
-     ↓
-Final Answer
-```
-
-This reduces unnecessary data sent to the model and keeps the final
-answer focused on relevant evidence.
-
-------------------------------------------------------------------------
-
-## Limitations
-
-The current version is designed as a lightweight CSV data analysis
-agent.
-
-Current limitations include:
-
--   Complex multi-step questions may require additional analysis logic
--   Supported operations are currently limited to common business
-    analysis tasks
--   Very large datasets may require additional optimization
--   Analysis quality depends partly on the LLM correctly understanding
-    the question
--   Advanced statistical analysis and visualizations are not currently
-    implemented
-
-------------------------------------------------------------------------
-
-## Future Improvements
-
-Possible future improvements include:
-
--   Support for multiple CSV datasets
--   Automatic chart generation
--   Streamlit or web dashboard
--   Follow-up questions and conversation memory
--   More advanced statistical analysis
--   More complex multi-step analysis
--   SQL database support
--   Downloadable reports
-
-------------------------------------------------------------------------
-
-## Conclusion
-
-AI-Insight-Agent combines AI-based natural-language understanding with
-deterministic CSV data analysis.
-
-The system follows a simple principle:
-
-> **Gemini understands the question. Pandas analyzes the data. Gemini
-> explains the result.**
-
-This approach helps generate business-friendly answers while keeping the
-core calculations grounded in the actual CSV dataset.
+The core calculations are performed by **Pandas on the actual dataset**,
+while Gemini is used for **natural-language understanding and
+explanation**.
