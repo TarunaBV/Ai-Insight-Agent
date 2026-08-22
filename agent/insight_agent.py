@@ -1,7 +1,7 @@
-import os
 import json
-import pandas as pd
+import re
 
+import pandas as pd
 from google import genai
 
 from tools.pandas_tools import PandasTools
@@ -9,115 +9,236 @@ from tools.pandas_tools import PandasTools
 
 class InsightAgent:
 
-    def __init__(self, df):
-
-        self.df = df
+    def __init__(
+        self,
+        api_key,
+        model_name,
+        df,
+        dataset_profile
+    ):
+        self.client = genai.Client(api_key=api_key)
+        self.model_name = model_name
         self.pandas_tools = PandasTools(df)
+        self.dataset_profile = dataset_profile
 
-        self.client = genai.Client(
-            api_key=os.getenv("GEMINI_API_KEY")
+    def _clean_json_response(self, text):
+        text = text.strip()
+
+        # Remove Markdown code fences if the model adds them
+        text = re.sub(
+            r"^```(?:json)?\s*",
+            "",
+            text,
+            flags=re.IGNORECASE
         )
 
-        self.dataset_summary = (
-            self.pandas_tools.get_dataset_summary()
+        text = re.sub(
+            r"\s*```$",
+            "",
+            text
         )
+
+        return text.strip()
 
     def understand_question(self, question):
 
         prompt = f"""
-You are an AI data analyst.
+You are the planning component of an AI Data Analyst.
 
-Convert the user's question into a JSON analysis plan.
+Your job is to convert the user's question into ONE JSON analysis plan.
 
-Dataset information:
-{json.dumps(self.dataset_summary, indent=2)}
+DATASET PROFILE:
+{json.dumps(self.dataset_profile, indent=2, default=str)}
 
-User question:
+USER QUESTION:
 {question}
 
 Return ONLY valid JSON.
 
-Use this format:
+Use exactly this structure:
 
 {{
+    "question_type": "direct",
     "filters": [
         {{
-            "column": "column name",
-            "operator": "equals or contains",
-            "value": "value"
+            "column": null,
+            "operator": null,
+            "value": null
         }}
     ],
-    "month": "month name or null",
-    "group_by": "column name or null",
-    "metric": "column name or null",
-    "aggregation": "sum, mean, count, max or min",
-    "sort_by": "column name or null",
-    "order": "asc or desc",
-    "limit": "number or null"
+    "group_by": null,
+    "metric": null,
+    "aggregation": null,
+    "sort_by": null,
+    "order": "desc",
+    "limit": null
 }}
 
-Use exact column names from the dataset.
-Do not calculate the answer.
-Only create the analysis plan.
+RULES:
+
+1. Use ONLY column names that exist in the dataset profile.
+
+2. question_type must be one of:
+   "direct", "why", "compare", "trend".
+
+3. filters must contain only filters clearly requested
+   or necessary from the question.
+   If there are no filters, return [].
+
+4. Supported operators are:
+   "equals"
+   "contains"
+   "greater_than"
+   "less_than"
+   "greater_than_or_equal"
+   "less_than_or_equal"
+
+5. Supported aggregations are:
+   "sum"
+   "mean"
+   "count"
+   "max"
+   "min"
+
+6. For questions like:
+   "highest revenue by region"
+   use grouping, sum, descending sort and limit 1.
+
+7. For TOP N questions:
+   use order "desc" and the requested limit.
+
+8. For BOTTOM N questions:
+   use order "asc" and the requested limit.
+
+9. For comparison questions:
+   group by the entity being compared.
+   Do not apply a limit unless explicitly requested.
+
+10. For WHY questions:
+    create a plan that provides enough evidence for an
+    evidence-based explanation.
+    If the question asks why one group performed highest,
+    compare that group against the relevant alternatives.
+    Do not filter away the alternatives unless explicitly requested.
+
+11. For trend questions:
+    group by an available date/time column when appropriate,
+    and sort chronologically.
+
+12. For total/overall questions:
+    use aggregation without group_by.
+
+13. Never invent columns or values.
+
+Return JSON only.
 """
 
         response = self.client.models.generate_content(
-            model="gemini-3.5-flash",
+            model=self.model_name,
             contents=prompt
         )
 
-        text = response.text.strip()
+        cleaned_text = self._clean_json_response(
+            response.text
+        )
 
-        # Remove markdown JSON formatting if Gemini adds it
-        text = text.replace("```json", "").replace("```", "").strip()
+        return json.loads(cleaned_text)
 
-        return json.loads(text)
+    def generate_answer(
+        self,
+        question,
+        evidence,
+        question_type
+    ):
 
-    def generate_answer(self, question, evidence):
-
-        # Convert datetime safely for JSON
         evidence = evidence.copy()
 
+        # Convert dates for JSON serialization
         for column in evidence.columns:
-            if pd.api.types.is_datetime64_any_dtype(evidence[column]):
-                evidence[column] = evidence[column].astype(str)
+            if pd.api.types.is_datetime64_any_dtype(
+                evidence[column]
+            ):
+                evidence[column] = evidence[
+                    column
+                ].dt.strftime("%Y-%m-%d")
 
-        evidence_json = evidence.to_dict(orient="records")
+        evidence_data = evidence.to_dict(
+            orient="records"
+        )
 
         prompt = f"""
-You are an AI business data analyst.
+You are InsightAgent, an AI Data Analyst.
 
-Answer the user's question using ONLY the calculated data evidence.
+Answer the user's question using ONLY the calculated
+dataset evidence provided below.
 
-User question:
+USER QUESTION:
 {question}
 
-Calculated data evidence:
-{json.dumps(evidence_json, indent=2, default=str)}
+QUESTION TYPE:
+{question_type}
 
-Rules:
-1. Do not invent numbers.
-2. Use only the evidence provided.
-3. Give a clear and concise business answer.
-4. If the evidence is empty, clearly say that no matching data was found.
+CALCULATED DATA EVIDENCE:
+{json.dumps(evidence_data, indent=2, default=str)}
+
+RULES:
+
+1. Answer the exact business question directly.
+
+2. Use ONLY the calculated evidence.
+
+3. Never invent values, causes, facts, or explanations.
+
+4. Never mention:
+   JSON, Python, Pandas, LLM, prompts,
+   analysis plans, or internal processing.
+
+5. If the evidence is empty, clearly state that no matching
+   data was found.
+
+6. For DIRECT questions:
+   provide a concise answer with important numbers.
+
+7. For WHY questions:
+   explain the observed patterns and contributors using numbers.
+   Do not claim causation unless directly supported by the data.
+   If the data does not establish an exact cause, say that
+   the evidence shows contributing patterns rather than
+   proving the exact cause.
+
+8. For COMPARE questions:
+   provide a clean Markdown table.
+   Then provide a short "Key Insight".
+
+9. For TREND questions:
+   explain whether the values are increasing, decreasing,
+   fluctuating, or stable based on chronological evidence.
+
+10. Keep the answer concise and business-friendly.
 """
 
         response = self.client.models.generate_content(
-            model="gemini-3.5-flash",
+            model=self.model_name,
             contents=prompt
         )
 
-        return response.text
+        return response.text.strip()
 
     def ask(self, question):
 
-        # Step 1: Understand intent
+        # API CALL 1:
+        # Understand question and create generic plan
         plan = self.understand_question(question)
 
-        # Step 2: Pandas analyzes actual dataset
+        # Pandas performs actual calculations
         evidence = self.pandas_tools.execute_analysis(plan)
 
-        # Step 3: Gemini interprets calculated evidence
-        answer = self.generate_answer(question, evidence)
+        # API CALL 2:
+        # Interpret only the calculated evidence
+        answer = self.generate_answer(
+            question,
+            evidence,
+            plan.get("question_type", "direct")
+        )
 
-        return answer, plan, evidence
+        return answer
