@@ -10,9 +10,6 @@ class PandasTools:
 
         df = self.df.copy()
 
-        # ---------------------------------
-        # VALIDATE PLAN
-        # ---------------------------------
         if not isinstance(plan, dict):
             raise ValueError("Invalid analysis plan.")
 
@@ -70,12 +67,67 @@ class PandasTools:
                 continue
 
         # ---------------------------------
-        # GROUPING AND AGGREGATION
+        # ANALYSIS SETTINGS
         # ---------------------------------
         group_by = plan.get("group_by")
         metric = plan.get("metric")
         aggregation = plan.get("aggregation")
 
+        # Prevent list/dict values from breaking Pandas
+        if isinstance(group_by, list):
+            group_by = group_by[0] if group_by else None
+
+        if isinstance(metric, list):
+            metric = metric[0] if metric else None
+
+        if isinstance(aggregation, list):
+            aggregation = aggregation[0] if aggregation else None
+
+        # ---------------------------------
+        # SPECIAL DATE GROUPING
+        # Supports:
+        # month, year, date
+        # ---------------------------------
+        temporary_group_column = None
+
+        if group_by in ["month", "month_name"]:
+
+            date_columns = df.select_dtypes(
+                include=["datetime", "datetimetz"]
+            ).columns.tolist()
+
+            if date_columns:
+                date_column = date_columns[0]
+
+                temporary_group_column = "__month__"
+
+                df[temporary_group_column] = (
+                    df[date_column]
+                    .dt.strftime("%B")
+                )
+
+                group_by = temporary_group_column
+
+        elif group_by == "year":
+
+            date_columns = df.select_dtypes(
+                include=["datetime", "datetimetz"]
+            ).columns.tolist()
+
+            if date_columns:
+                date_column = date_columns[0]
+
+                temporary_group_column = "__year__"
+
+                df[temporary_group_column] = (
+                    df[date_column].dt.year
+                )
+
+                group_by = temporary_group_column
+
+        # ---------------------------------
+        # GROUPING AND AGGREGATION
+        # ---------------------------------
         result = df
 
         valid_aggregations = [
@@ -91,8 +143,8 @@ class PandasTools:
 
         # Grouped calculation
         if (
-            group_by
-            and metric
+            isinstance(group_by, str)
+            and isinstance(metric, str)
             and aggregation
             and group_by in df.columns
             and metric in df.columns
@@ -120,7 +172,7 @@ class PandasTools:
 
         # Overall calculation
         elif (
-            metric
+            isinstance(metric, str)
             and aggregation
             and metric in df.columns
         ):
@@ -145,12 +197,35 @@ class PandasTools:
             })
 
         # ---------------------------------
+        # RENAME TEMPORARY DATE COLUMN
+        # ---------------------------------
+        if (
+            temporary_group_column
+            and temporary_group_column in result.columns
+        ):
+            result = result.rename(
+                columns={
+                    temporary_group_column: "month"
+                }
+            )
+
+        # ---------------------------------
         # SORTING
         # ---------------------------------
         sort_by = plan.get("sort_by")
         order = plan.get("order", "desc")
 
-        if sort_by in result.columns:
+        # Prevent list/dict errors
+        if isinstance(sort_by, list):
+            sort_by = sort_by[0] if sort_by else None
+
+        if isinstance(order, list):
+            order = order[0] if order else "desc"
+
+        if (
+            isinstance(sort_by, str)
+            and sort_by in result.columns
+        ):
 
             ascending = str(order).lower() == "asc"
 
@@ -164,7 +239,11 @@ class PandasTools:
         # ---------------------------------
         limit = plan.get("limit")
 
+        if isinstance(limit, list):
+            limit = limit[0] if limit else None
+
         if limit is not None:
+
             try:
                 limit = int(limit)
 
