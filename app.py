@@ -9,7 +9,7 @@ from utils.data_loader import DataLoader
 load_dotenv()
 
 
-DATASET_PATH = "data/dataset.csv"
+DATASET_PATH = "data/food_delivery_orders_dataset.csv"
 MODEL_NAME = "gemini-3.5-flash"
 
 
