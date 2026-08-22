@@ -10,7 +10,7 @@ load_dotenv()
 
 
 DATASET_PATH = "data/food_delivery_orders_dataset.csv"
-MODEL_NAME = "gemini-3.5-flash"
+MODEL_NAME = "gemini-3.5-flash-lite"
 
 
 def main():
