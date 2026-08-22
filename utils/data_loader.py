@@ -22,16 +22,40 @@ class DataLoader:
         for column in df.columns:
             column_lower = column.lower()
 
-            # Detect likely date columns from their names
-            if "date" in column_lower or "time" in column_lower:
-                converted = pd.to_datetime(
-                    df[column],
-                    errors="coerce"
-                )
+            # Skip numeric columns completely.
+            # Example:
+            # actual_delivery_time_minutes
+            # preparation_time_minutes
+            # order_hour
+            if pd.api.types.is_numeric_dtype(df[column]):
+                continue
 
-                # Convert only if at least half the values are valid dates
-                if converted.notna().mean() >= 0.5:
-                    df[column] = converted
+            # Only consider columns that are likely to store
+            # actual date/time values.
+            date_keywords = [
+                "date",
+                "timestamp",
+                "datetime",
+                "created_at",
+                "updated_at"
+            ]
+
+            is_likely_date = any(
+                keyword in column_lower
+                for keyword in date_keywords
+            )
+
+            if not is_likely_date:
+                continue
+
+            converted = pd.to_datetime(
+                df[column],
+                errors="coerce"
+            )
+
+            # Convert only if most values are valid dates
+            if converted.notna().mean() >= 0.5:
+                df[column] = converted
 
         return df
 
