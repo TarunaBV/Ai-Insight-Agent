@@ -6,117 +6,124 @@ class PandasTools:
     def __init__(self, df):
         self.df = df.copy()
 
-    def get_dataset_summary(self):
-        return {
-            "columns": self.df.columns.tolist(),
-            "data_types": {
-                col: str(dtype)
-                for col, dtype in self.df.dtypes.items()
-            },
-            "total_rows": len(self.df)
-        }
-
     def execute_analysis(self, plan):
 
         df = self.df.copy()
 
-        # -------------------------
+        # ---------------------------------
+        # VALIDATE PLAN
+        # ---------------------------------
+        if not isinstance(plan, dict):
+            raise ValueError("Invalid analysis plan.")
+
+        # ---------------------------------
         # FILTERS
-        # -------------------------
+        # ---------------------------------
         filters = plan.get("filters", [])
 
-        for filter_item in filters:
+        if not isinstance(filters, list):
+            filters = []
 
-            column = filter_item.get("column")
-            operator = filter_item.get("operator")
-            value = filter_item.get("value")
+        for item in filters:
+
+            if not isinstance(item, dict):
+                continue
+
+            column = item.get("column")
+            operator = item.get("operator")
+            value = item.get("value")
 
             if column not in df.columns:
                 continue
 
-            if operator == "equals":
-                df = df[
-                    df[column].astype(str).str.lower()
-                    == str(value).lower()
-                ]
-
-            elif operator == "contains":
-                df = df[
-                    df[column]
-                    .astype(str)
-                    .str.contains(str(value), case=False, na=False)
-                ]
-
-            elif operator == "greater_than":
-                df = df[df[column] > value]
-
-            elif operator == "less_than":
-                df = df[df[column] < value]
-
-        # -------------------------
-        # MONTH FILTER
-        # -------------------------
-        month = plan.get("month")
-
-        if month:
             try:
-                month_number = pd.to_datetime(
-                    f"1 {month} 2024"
-                ).month
+                if operator == "equals":
+                    df = df[
+                        df[column].astype(str).str.lower()
+                        == str(value).lower()
+                    ]
 
-                for column in df.columns:
-                    if pd.api.types.is_datetime64_any_dtype(df[column]):
-                        df = df[
-                            df[column].dt.month == month_number
-                        ]
-                        break
+                elif operator == "contains":
+                    df = df[
+                        df[column]
+                        .astype(str)
+                        .str.contains(
+                            str(value),
+                            case=False,
+                            na=False
+                        )
+                    ]
+
+                elif operator == "greater_than":
+                    df = df[df[column] > value]
+
+                elif operator == "less_than":
+                    df = df[df[column] < value]
+
+                elif operator == "greater_than_or_equal":
+                    df = df[df[column] >= value]
+
+                elif operator == "less_than_or_equal":
+                    df = df[df[column] <= value]
 
             except Exception:
-                pass
+                continue
 
-        # -------------------------
-        # ANALYSIS SETTINGS
-        # -------------------------
+        # ---------------------------------
+        # GROUPING AND AGGREGATION
+        # ---------------------------------
         group_by = plan.get("group_by")
         metric = plan.get("metric")
-        aggregation = plan.get("aggregation", "sum")
+        aggregation = plan.get("aggregation")
 
         result = df
 
-        # -------------------------
-        # GROUPED ANALYSIS
-        # Example:
-        # Revenue by region
-        # -------------------------
-        if group_by and metric:
+        valid_aggregations = [
+            "sum",
+            "mean",
+            "count",
+            "max",
+            "min"
+        ]
 
-            if group_by in df.columns and metric in df.columns:
+        if aggregation not in valid_aggregations:
+            aggregation = None
 
-                grouped = df.groupby(group_by)[metric]
+        # Grouped calculation
+        if (
+            group_by
+            and metric
+            and aggregation
+            and group_by in df.columns
+            and metric in df.columns
+        ):
 
-                if aggregation == "sum":
-                    result = grouped.sum().reset_index()
+            grouped = df.groupby(
+                group_by,
+                dropna=False
+            )[metric]
 
-                elif aggregation == "mean":
-                    result = grouped.mean().reset_index()
+            if aggregation == "sum":
+                result = grouped.sum().reset_index()
 
-                elif aggregation == "count":
-                    result = grouped.count().reset_index()
+            elif aggregation == "mean":
+                result = grouped.mean().reset_index()
 
-                elif aggregation == "max":
-                    result = grouped.max().reset_index()
+            elif aggregation == "count":
+                result = grouped.count().reset_index()
 
-                elif aggregation == "min":
-                    result = grouped.min().reset_index()
+            elif aggregation == "max":
+                result = grouped.max().reset_index()
 
-        # -------------------------
-        # NON-GROUPED ANALYSIS
-        # Example:
-        # Total revenue
-        # Average units sold
-        # Maximum revenue
-        # -------------------------
-        elif metric and metric in df.columns:
+            elif aggregation == "min":
+                result = grouped.min().reset_index()
+
+        # Overall calculation
+        elif (
+            metric
+            and aggregation
+            and metric in df.columns
+        ):
 
             if aggregation == "sum":
                 value = df[metric].sum()
@@ -133,36 +140,38 @@ class PandasTools:
             elif aggregation == "min":
                 value = df[metric].min()
 
-            else:
-                value = None
+            result = pd.DataFrame({
+                metric: [value]
+            })
 
-            if value is not None:
-                result = pd.DataFrame({
-                    metric: [value]
-                })
-
-        # -------------------------
+        # ---------------------------------
         # SORTING
-        # -------------------------
+        # ---------------------------------
         sort_by = plan.get("sort_by")
+        order = plan.get("order", "desc")
 
-        if sort_by and sort_by in result.columns:
+        if sort_by in result.columns:
 
-            ascending = (
-                plan.get("order", "desc").lower() == "asc"
-            )
+            ascending = str(order).lower() == "asc"
 
             result = result.sort_values(
                 by=sort_by,
                 ascending=ascending
             )
 
-        # -------------------------
+        # ---------------------------------
         # LIMIT
-        # -------------------------
+        # ---------------------------------
         limit = plan.get("limit")
 
-        if limit:
-            result = result.head(int(limit))
+        if limit is not None:
+            try:
+                limit = int(limit)
+
+                if limit > 0:
+                    result = result.head(limit)
+
+            except (ValueError, TypeError):
+                pass
 
         return result
